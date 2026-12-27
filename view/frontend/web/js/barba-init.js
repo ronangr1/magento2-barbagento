@@ -28,6 +28,10 @@ define([
                 debug: Boolean(this.config.debug),
                 timeout: Number(this.config.timeout) || 7000,
                 prevent: ({ el, href }) => {
+                    // Magento uses top-level parents to expand the mobile submenu, not to navigate.
+                    if (el.matches('html.nav-open [data-action="navigation"] .level-top.parent > a')) {
+                        return true;
+                    }
                     if (!href) {
                         return false;
                     }
@@ -59,6 +63,11 @@ define([
                 }]
             });
 
+            // Capture before mage/menu assigns window.location.href. Barba already prefetches on touchstart.
+            document.querySelectorAll('[data-action="navigation"]').forEach((menu) => {
+                menu.addEventListener('click', this.onMobileMenuClick, true);
+            });
+
             if (this.config.gtagEnable) {
                 barba.hooks.after(function () {
                     if (typeof window.gtag === 'function') {
@@ -72,6 +81,16 @@ define([
             }
 
             $(document).on('contentUpdated', () => this.preventOnExcludedLinks());
+        },
+
+        onMobileMenuClick: function (event) {
+            const link = event.target.closest('html.nav-open .ui-menu-item > a[href]');
+            if (!link || event.defaultPrevented || barba.prevent.checkLink(link, event, link.href)) {
+                return;
+            }
+
+            barba.go(link.href, link, event);
+            $('[data-action="toggle-nav"]').first().trigger('click');
         },
 
         updatePageSpecifics: function (data) {
